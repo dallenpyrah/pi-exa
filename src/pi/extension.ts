@@ -1,7 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Effect, ManagedRuntime } from "effect"
 import { Type } from "typebox"
-import { basename } from "node:path"
 import { AppConfig } from "../config/AppConfig.ts"
 import { Exa } from "../client/Exa.ts"
 import { appLayer, type AppError, type AppServices, configLayer } from "../runtime/layers.ts"
@@ -61,7 +60,6 @@ type AppRuntime = ManagedRuntime.ManagedRuntime<AppServices, AppError>
 
 interface RuntimeState {
   readonly enabled: boolean
-  readonly projectName: string
   readonly disabledReason: string
 }
 
@@ -184,7 +182,6 @@ export default function exaExtension(pi: ExtensionAPI) {
   let runtime: AppRuntime | undefined
   let state: RuntimeState = {
     enabled: false,
-    projectName: "",
     disabledReason: "exa tools not started"
   }
 
@@ -206,14 +203,13 @@ export default function exaExtension(pi: ExtensionAPI) {
     if (probe.missing.length > 0) {
       state = {
         enabled: false,
-        projectName: basename(cwd),
         disabledReason: `exa tools disabled; set ${probe.missing.join(", ")} (env or ~/.pi/agent/pi-exa.env)`
       }
       return
     }
 
     runtime = ManagedRuntime.make(appLayer({ root: cwd, trusted }))
-    state = { enabled: true, projectName: basename(cwd), disabledReason: "" }
+    state = { enabled: true, disabledReason: "" }
   }
 
   const runProgram = async (
@@ -254,10 +250,7 @@ export default function exaExtension(pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     await start(ctx.cwd, ctx.isProjectTrusted())
-    if (!ctx.hasUI) return
-    if (state.enabled) {
-      ctx.ui.notify("exa tools ready (10 tools: agent, search, deep-search, answer, contents, find-similar, code, company, people, research)", "info")
-    } else {
+    if (ctx.hasUI && !state.enabled) {
       ctx.ui.notify(state.disabledReason, "warning")
     }
   })
