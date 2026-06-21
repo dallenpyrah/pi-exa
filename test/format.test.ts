@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { AgentRun, AnswerResponse, ResearchTask, SearchResponse } from "../src/client/schema.ts"
+import { AgentRun, AnswerResponse, DeepSearchResponse, ResearchTask, SearchResponse } from "../src/client/schema.ts"
 import {
   clampBytes,
   formatAgent,
   formatAnswer,
+  formatDeepSearch,
   formatResearch,
   formatSearch
 } from "../src/format/format.ts"
@@ -39,6 +40,28 @@ describe("formatSearch", () => {
       results: [{ title: "T", url: "https://x", text: "body", summary: "the summary" }]
     })
     expect(formatSearch(res, 24_000)).toContain("the summary")
+  })
+})
+
+describe("formatDeepSearch", () => {
+  test("renders the synthesized answer, grounding, and results", () => {
+    const res = new DeepSearchResponse({
+      output: {
+        content: "Synthesized answer.",
+        grounding: [{ field: "claim", citations: [{ url: "https://g.com", title: "G" }] }]
+      },
+      results: [{ title: "R", url: "https://r.com" }]
+    })
+    const text = formatDeepSearch(res, 24_000)
+    expect(text).toContain("Synthesized answer.")
+    expect(text).toContain("Sources:")
+    expect(text).toContain("claim: https://g.com (G)")
+    expect(text).toContain("Results:")
+    expect(text).toContain("[1] R")
+  })
+  test("stringifies object content", () => {
+    const res = new DeepSearchResponse({ output: { content: { name: "Exa" } } })
+    expect(formatDeepSearch(res, 24_000)).toContain('"name": "Exa"')
   })
 })
 

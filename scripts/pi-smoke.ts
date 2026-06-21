@@ -36,32 +36,27 @@ const ctx = {
 const main = async () => {
   exaExtension(pi as never)
   console.log("registered tools:", [...tools.keys()].join(", "))
+  if (tools.size !== 10) throw new Error(`expected 10 tools, got ${tools.size}`)
 
   const start = handlers.get("session_start")
   if (!start) throw new Error("no session_start handler")
   await start({ reason: "startup" }, ctx)
   console.log("session_start notes:", JSON.stringify(notes))
 
-  const hasKey = Boolean(process.env.EXA_API_KEY)
   const search = tools.get("exa_search")
   if (!search) throw new Error("expected exa_search tool")
-
-  if (!hasKey) {
-    const disabled = (await search.execute("call-disabled", { query: "test" })) as {
-      content: Array<{ text: string }>
-      details: Record<string, unknown>
-    }
-    console.log("\n=== disabled-path result (no EXA_API_KEY) ===")
-    console.log(disabled.content[0]?.text)
-    if (disabled.details.enabled !== false) throw new Error("expected disabled tool result without a key")
-    console.log("\nSMOKE OK (offline: disabled-path verified; set EXA_API_KEY for a live call)")
-    return
-  }
 
   const result = (await search.execute("call-1", {
     query: "what is the Exa Agent API and how does effort pricing work",
     numResults: 3
   })) as { content: Array<{ text: string }>; details: Record<string, unknown> }
+
+  if (result.details.enabled === false) {
+    console.log("\n=== disabled-path result (no EXA_API_KEY found) ===")
+    console.log(result.content[0]?.text)
+    console.log("\nSMOKE OK (offline: disabled-path verified; set EXA_API_KEY for a live call)")
+    return
+  }
   console.log("\n=== exa_search result ===")
   console.log(result.content[0]?.text?.slice(0, 800))
   console.log("details:", JSON.stringify(result.details))

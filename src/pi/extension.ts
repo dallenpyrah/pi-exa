@@ -10,6 +10,7 @@ import type {
   AgentParams,
   AnswerParams,
   ContentsParams,
+  DeepSearchParams,
   FindSimilarParams,
   ResearchParams,
   SearchParams
@@ -18,6 +19,7 @@ import {
   formatAgent,
   formatAnswer,
   formatContents,
+  formatDeepSearch,
   formatFindSimilar,
   formatResearch,
   formatSearch
@@ -25,11 +27,30 @@ import {
 import {
   exaAgentTool,
   exaAnswerTool,
+  exaCodeContextTool,
+  exaCompanyResearchTool,
+  exaDeepSearchTool,
   exaFindSimilarTool,
   exaGetContentsTool,
+  exaPeopleSearchTool,
   exaResearchTool,
   exaSearchTool
 } from "./tools.ts"
+
+interface CodeContextParams {
+  readonly query: string
+  readonly numResults?: number
+}
+
+interface CompanyResearchParams {
+  readonly companyName: string
+  readonly numResults?: number
+}
+
+interface PeopleSearchParams {
+  readonly query: string
+  readonly numResults?: number
+}
 
 interface ToolResult {
   content: Array<{ type: "text"; text: string }>
@@ -94,9 +115,36 @@ const searchParameters = Type.Object({
   content: contentSchema
 })
 
+const deepSearchParameters = Type.Object({
+  query: Type.String({ description: "The objective — make it atomic (one specific thing to find)" }),
+  additionalQueries: Type.Optional(
+    Type.Array(Type.String(), { maxItems: 5, description: "Up to 5 keyword queries to skip auto query expansion" })
+  ),
+  type: Type.Optional(literal(["deep", "deep-reasoning"], "'deep' (fast) or 'deep-reasoning' (thorough)")),
+  numResults: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "Results to return (default 8)" })),
+  systemPrompt: Type.Optional(Type.String({ description: "How the deep-search agent should process and format results" })),
+  outputSchema: Type.Optional(Type.Any({ description: "JSON Schema; when set, returns structured JSON instead of prose" })),
+  highlightMaxCharacters: Type.Optional(Type.Number({ description: "Max characters of highlights per result (default 4000)" }))
+})
+
 const answerParameters = Type.Object({
   query: Type.String({ description: "The question to answer" }),
   text: Type.Optional(Type.Boolean({ description: "Also include full source text behind the answer" }))
+})
+
+const codeContextParameters = Type.Object({
+  query: Type.String({ description: "What to find — e.g. 'React useState hook examples', 'Express middleware'" }),
+  numResults: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "Results to return (default 8)" }))
+})
+
+const companyResearchParameters = Type.Object({
+  companyName: Type.String({ description: "Name of the company to research" }),
+  numResults: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "Results to return (default 5)" }))
+})
+
+const peopleSearchParameters = Type.Object({
+  query: Type.String({ description: "Who to find — name, role, or description of the person" }),
+  numResults: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "Results to return (default 5)" }))
 })
 
 const contentsParameters = Type.Object({
@@ -208,7 +256,7 @@ export default function exaExtension(pi: ExtensionAPI) {
     await start(ctx.cwd, ctx.isProjectTrusted())
     if (!ctx.hasUI) return
     if (state.enabled) {
-      ctx.ui.notify("exa tools ready (agent, search, answer, contents, find-similar, research)", "info")
+      ctx.ui.notify("exa tools ready (10 tools: agent, search, deep-search, answer, contents, find-similar, code, company, people, research)", "info")
     } else {
       ctx.ui.notify(state.disabledReason, "warning")
     }
@@ -298,6 +346,114 @@ export default function exaExtension(pi: ExtensionAPI) {
           (res, maxBytes) =>
             textResult(formatFindSimilar(res, maxBytes), {
               tool: "exa_find_similar",
+              results: res.results?.length ?? 0,
+              costDollars: res.costDollars?.total
+            })
+        ),
+        signal
+      )
+    }
+  })
+
+  pi.registerTool({
+    ...exaDeepSearchTool,
+    parameters: deepSearchParameters,
+    execute: (_id: string, params: DeepSearchParams, signal?: AbortSignal) => {
+      const query = trimmed(params.query)
+      if (!query) return Promise.resolve(textResult("query is required", { error: "missing query" }))
+      return runProgram(
+        "exa_deep_search",
+        program(
+          (exa) => exa.deepSearch({ ...params, query }),
+          (res, maxBytes) =>
+            textResult(formatDeepSearch(res, maxBytes), {
+              tool: "exa_deep_search",
+              results: res.results?.length ?? 0,
+              costDollars: res.costDollars?.total
+            })
+        ),
+        signal
+      )
+    }
+  })
+
+  pi.registerTool({
+    ...exaCodeContextTool,
+    parameters: codeContextParameters,
+    execute: (_id: string, params: CodeContextParams, signal?: AbortSignal) => {
+      const query = trimmed(params.query)
+      if (!query) return Promise.resolve(textResult("query is required", { error: "missing query" }))
+      return runProgram(
+        "exa_code_context",
+        program(
+          (exa) =>
+            exa.search({
+              query,
+              type: "fast",
+              numResults: params.numResults,
+              content: { highlights: true, textMaxCharacters: 300 }
+            }),
+          (res, maxBytes) =>
+            textResult(formatSearch(res, maxBytes), {
+              tool: "exa_code_context",
+              results: res.results?.length ?? 0,
+              costDollars: res.costDollars?.total
+            })
+        ),
+        signal
+      )
+    }
+  })
+
+  pi.registerTool({
+    ...exaCompanyResearchTool,
+    parameters: companyResearchParameters,
+    execute: (_id: string, params: CompanyResearchParams, signal?: AbortSignal) => {
+      const companyName = trimmed(params.companyName)
+      if (!companyName) {
+        return Promise.resolve(textResult("companyName is required", { error: "missing companyName" }))
+      }
+      return runProgram(
+        "exa_company_research",
+        program(
+          (exa) =>
+            exa.search({
+              query: companyName,
+              category: "company",
+              numResults: params.numResults ?? 5,
+              content: { text: true, summary: true }
+            }),
+          (res, maxBytes) =>
+            textResult(formatSearch(res, maxBytes), {
+              tool: "exa_company_research",
+              results: res.results?.length ?? 0,
+              costDollars: res.costDollars?.total
+            })
+        ),
+        signal
+      )
+    }
+  })
+
+  pi.registerTool({
+    ...exaPeopleSearchTool,
+    parameters: peopleSearchParameters,
+    execute: (_id: string, params: PeopleSearchParams, signal?: AbortSignal) => {
+      const query = trimmed(params.query)
+      if (!query) return Promise.resolve(textResult("query is required", { error: "missing query" }))
+      return runProgram(
+        "exa_people_search",
+        program(
+          (exa) =>
+            exa.search({
+              query,
+              category: "people",
+              numResults: params.numResults ?? 5,
+              content: { text: true, highlights: true }
+            }),
+          (res, maxBytes) =>
+            textResult(formatSearch(res, maxBytes), {
+              tool: "exa_people_search",
               results: res.results?.length ?? 0,
               costDollars: res.costDollars?.total
             })

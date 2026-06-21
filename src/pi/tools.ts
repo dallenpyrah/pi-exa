@@ -74,6 +74,52 @@ export const exaFindSimilarTool: ToolMeta = {
   promptSnippet: "Find pages similar to a URL (neural 'more like this')"
 }
 
+export const exaDeepSearchTool: ToolMeta = {
+  name: "exa_deep_search",
+  label: "Exa Deep Search",
+  description:
+    "Deep web search with automatic query expansion that searches from multiple angles and synthesizes a " +
+    "short, cited answer plus the supporting results. Best for complex questions that need information " +
+    "pulled together from several sources in one call (heavier than exa_search, lighter than exa_research).\n\n" +
+    "Options: query (the objective — make it atomic, required), additionalQueries (up to 5 keyword queries to " +
+    "skip auto-expansion), type ('deep' fast 4-12s default | 'deep-reasoning' thorough 12-50s), numResults, " +
+    "systemPrompt (how to process/format), outputSchema (return structured JSON instead of prose), " +
+    "highlightMaxCharacters.",
+  promptSnippet: "Multi-angle deep search that synthesizes a cited answer (query, additionalQueries, type, outputSchema)"
+}
+
+export const exaCodeContextTool: ToolMeta = {
+  name: "exa_code_context",
+  label: "Exa Code Context",
+  description:
+    "Find code examples, documentation, and programming solutions from across the web. " +
+    "Best for any programming question — API usage, library examples, snippets, config, debugging help. " +
+    "Describe what you want specifically ('Python requests POST with JSON body', not 'python http'). " +
+    "Returns relevant code and docs with highlights; follow up with exa_get_contents on the best URLs if needed. " +
+    "Options: query (required), numResults.",
+  promptSnippet: "Find code examples / library docs / snippets from the web (query, numResults)"
+}
+
+export const exaCompanyResearchTool: ToolMeta = {
+  name: "exa_company_research",
+  label: "Exa Company Research",
+  description:
+    "Research a company and get business information, products, recent news, and industry position from " +
+    "trusted business sources. Options: companyName (required), numResults (default 5). " +
+    "For broader web queries use exa_search with category 'company'.",
+  promptSnippet: "Research a company: products, news, position (companyName, numResults)"
+}
+
+export const exaPeopleSearchTool: ToolMeta = {
+  name: "exa_people_search",
+  label: "Exa People Search",
+  description:
+    "Find people and their professional/public profiles (including LinkedIn-style profiles). " +
+    "Best for locating professionals, executives, or anyone with a public profile. " +
+    "Returns profile information and links. Options: query (required), numResults (default 5).",
+  promptSnippet: "Find people and professional profiles (query, numResults)"
+}
+
 export const exaResearchTool: ToolMeta = {
   name: "exa_research",
   label: "Exa Research",
@@ -90,8 +136,12 @@ export const exaResearchTool: ToolMeta = {
 export const ALL_TOOLS: ReadonlyArray<ToolMeta> = [
   exaAgentTool,
   exaSearchTool,
+  exaDeepSearchTool,
   exaAnswerTool,
   exaGetContentsTool,
   exaFindSimilarTool,
+  exaCodeContextTool,
+  exaCompanyResearchTool,
+  exaPeopleSearchTool,
   exaResearchTool
 ]

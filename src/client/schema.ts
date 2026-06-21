@@ -56,6 +56,18 @@ export interface AnswerParams {
   readonly text?: boolean
 }
 
+export type DeepSearchType = "deep" | "deep-reasoning"
+
+export interface DeepSearchParams {
+  readonly query: string
+  readonly type?: DeepSearchType
+  readonly numResults?: number
+  readonly additionalQueries?: ReadonlyArray<string>
+  readonly systemPrompt?: string
+  readonly outputSchema?: unknown
+  readonly highlightMaxCharacters?: number
+}
+
 export interface AgentParams {
   readonly query: string
   readonly instructions?: string
@@ -97,6 +109,26 @@ export class SearchResponse extends Schema.Class<SearchResponse>("SearchResponse
 }) {}
 
 export class ContentsResponse extends Schema.Class<ContentsResponse>("ContentsResponse")({
+  results: Schema.optional(Schema.Array(ExaResult)),
+  costDollars: Schema.optional(CostDollars)
+}) {}
+
+const OutputGrounding = Schema.Struct({
+  field: optStr,
+  confidence: optNullStr,
+  citations: Schema.optional(Schema.Array(Schema.Struct({ url: optStr, title: optNullStr })))
+})
+
+export class DeepSearchResponse extends Schema.Class<DeepSearchResponse>("DeepSearchResponse")({
+  resolvedSearchType: optStr,
+  output: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        content: Schema.optional(Schema.Unknown),
+        grounding: Schema.optional(Schema.NullOr(Schema.Array(OutputGrounding)))
+      })
+    )
+  ),
   results: Schema.optional(Schema.Array(ExaResult)),
   costDollars: Schema.optional(CostDollars)
 }) {}

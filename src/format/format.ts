@@ -2,6 +2,7 @@ import type {
   AgentRun,
   AnswerResponse,
   ContentsResponse,
+  DeepSearchResponse,
   ExaResult,
   ResearchTask,
   SearchResponse
@@ -70,6 +71,28 @@ export const formatContents = (response: ContentsResponse, maxBytes: number): st
   return clampBytes(body, maxBytes)
 }
 
+export const formatDeepSearch = (response: DeepSearchResponse, maxBytes: number): string => {
+  const content = response.output?.content
+  const answer =
+    content === undefined || content === null
+      ? ""
+      : typeof content === "string"
+        ? content.trim()
+        : stringify(content)
+  const grounding = (response.output?.grounding ?? []).flatMap((entry) =>
+    (entry.citations ?? []).map((c) => {
+      const field = entry.field ? `${entry.field}: ` : ""
+      const title = c.title ? ` (${c.title})` : ""
+      return `- ${field}${c.url ?? ""}${title}`
+    })
+  )
+  const sources = grounding.length > 0 ? `\n\nSources:\n${grounding.join("\n")}` : ""
+  const results = response.results ?? []
+  const resultsBlock = results.length > 0 ? `\n\nResults:\n${formatResults(results, "")}` : ""
+  const head = answer || "(no synthesized answer)"
+  return clampBytes(`${head}${sources}${resultsBlock}`, maxBytes)
+}
+
 export const formatFindSimilar = (response: SearchResponse, maxBytes: number): string => {
   const body = formatResults(response.results ?? [], "No similar pages found.")
   return clampBytes(`Exa find-similar — ${response.results?.length ?? 0} results\n\n${body}`, maxBytes)
@@ -110,9 +133,10 @@ export const formatAgent = (run: AgentRun, maxBytes: number): string => {
     )
   }
   const output = run.output
+  const structured = output?.structured
   const main =
-    output?.structured !== undefined
-      ? stringify(output.structured)
+    structured !== undefined && structured !== null
+      ? stringify(structured)
       : (output?.text ?? "").trim() || "(empty agent output)"
   const footerParts = [costLine(run.costDollars?.total)]
   if (run.stopReason) footerParts.push(`stopReason: ${run.stopReason}`)
@@ -125,9 +149,10 @@ export const formatResearch = (task: ResearchTask, maxBytes: number): string => 
     return clampBytes(`Exa research ended with status "${task.status}".`, maxBytes)
   }
   const output = task.output
+  const parsed = output?.parsed
   const main =
-    output?.parsed !== undefined
-      ? stringify(output.parsed)
+    parsed !== undefined && parsed !== null
+      ? stringify(parsed)
       : (output?.content ?? "").trim() || "(empty research output)"
   const citations = task.citations ?? []
   const sources =

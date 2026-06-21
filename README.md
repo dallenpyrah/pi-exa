@@ -10,19 +10,24 @@ A native [Pi](https://pi.dev) extension (not an MCP bridge) that exposes [Exa](h
 platform as six first-class tools. Built entirely in [Effect v4](https://effect.website): one deep
 `Exa` service over `effect/unstable/http`, typed errors, and config resolved from the environment.
 
-## Tools
+## Tools (10)
 
 | Tool | Endpoint | Use it for |
 |---|---|---|
 | `exa_agent` | `POST /agent/runs` (+ poll) | Frontier web-research agent: deep research, list-building, entity enrichment. `effort`, `outputSchema`, bring-your-own `data`, `previousRunId`. |
 | `exa_search` | `POST /search` | Semantic live-web search + clean content in one call. `category`, domain/date filters, `includeText`/`excludeText`. |
+| `exa_deep_search` | `POST /search` (type `deep`) | Multi-angle search with query expansion that synthesizes a cited answer. `additionalQueries`, `outputSchema`, `systemPrompt`. |
 | `exa_answer` | `POST /answer` | A single, direct, sourced answer with citations. |
 | `exa_get_contents` | `POST /contents` | Clean text/highlights/summary for URLs you already have. |
 | `exa_find_similar` | `POST /findSimilar` | Neural "more like this" from a URL. |
+| `exa_code_context` | `POST /search` (type `fast`) | Code examples, library docs, and snippets from the web. |
+| `exa_company_research` | `POST /search` (`category: company`) | Business info, products, and news for a company. |
+| `exa_people_search` | `POST /search` (`category: people`) | People and professional/LinkedIn-style profiles. |
 | `exa_research` | `POST /research/v1` (+ poll) | Deep async multi-source report. `model`, `outputSchema`. |
 
-The category-specific searches from the Exa MCP server (people, company, LinkedIn, code) fold into
-`exa_search`'s `category` parameter — one deep tool instead of several shallow wrappers.
+This is the full Exa MCP-server tool set plus the new Exa Agent. `exa_code_context`,
+`exa_company_research`, and `exa_people_search` are presets over `/search`; everything routes through
+the one deep `Exa` service.
 
 ## Install (as a Pi extension)
 
@@ -55,10 +60,11 @@ See `src/config/defaults.ts` for every setting.
 
 ## Architecture
 
-See `docs/ARCHITECTURE.md`. One deep `Exa` service exposes `search`, `getContents`, `findSimilar`,
-`answer`, `agent`, and `research`; `agent` and `research` submit a run and poll until terminal. The
-service is composed into a layer and run as a `ManagedRuntime` inside Pi. Pure formatters render each
-response as clamped, agent-facing text.
+See `docs/ARCHITECTURE.md`. One deep `Exa` service exposes `search`, `deepSearch`, `getContents`,
+`findSimilar`, `answer`, `agent`, and `research`; `agent` and `research` submit a run and poll until
+terminal. The ten tools are thin adapters over those methods. The service is composed into a layer
+and run as a `ManagedRuntime` inside Pi. Pure formatters render each response as clamped, agent-facing
+text, and HTTP failures surface Exa's response body as a typed `ExaError`.
 
 ## Develop
 

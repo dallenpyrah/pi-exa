@@ -1,8 +1,10 @@
 # Architecture
 
-pi-exa is a native Pi extension that turns Exa's web platform into six LLM-callable tools. It is
+pi-exa is a native Pi extension that turns Exa's web platform into ten LLM-callable tools. It is
 built as one deep Effect service behind a narrow interface, following the same shape as the
-`semantic-search` extension.
+`semantic-search` extension. The ten tools are thin adapters over the service: `exa_code_context`,
+`exa_company_research`, and `exa_people_search` are presets over `search`, and the rest map one-to-one
+to a service method.
 
 ## Layers
 
@@ -17,7 +19,9 @@ NodeServices ──▶ AppConfig ──▶ Exa ──▶ ManagedRuntime (per Pi 
   exposes `missingRequired` so the extension can disable cleanly before building the runtime.
 - `Exa` (`src/client/Exa.ts`) is the only deep module. It builds one `effect/unstable/http`
   `HttpClient` (base URL, `x-api-key`, accept-JSON, status filter, per-request timeout, transient
-  retry) and exposes `search`, `getContents`, `findSimilar`, `answer`, `agent`, and `research`.
+  retry) and exposes `search`, `deepSearch`, `getContents`, `findSimilar`, `answer`, `agent`, and
+  `research`. On a non-2xx response it reads the body and fails with an `ExaError` that carries the
+  status and Exa's error message, so the agent can self-correct.
 - `runtime/layers.ts` composes `Exa` over `AppConfig` over `NodeServices` into `appLayer`, and a
   `configLayer` used only to probe for the key.
 

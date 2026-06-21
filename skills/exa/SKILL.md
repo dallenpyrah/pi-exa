@@ -3,10 +3,12 @@ name: exa
 description: >-
   Research the live web with Exa. Use when the agent needs current external information, sourced
   answers, deep multi-source research, list-building, or entity enrichment that the local repo and
-  built-in tools cannot provide. Six tools: exa_agent (frontier web-research agent for open-ended
-  tasks, list-building, enrichment), exa_search (semantic web search + clean content), exa_answer
-  (direct sourced answer), exa_get_contents (clean content for known URLs), exa_find_similar
-  (neural "more like this" from a URL), and exa_research (deep async multi-source report).
+  built-in tools cannot provide. Ten tools: exa_agent (frontier web-research agent), exa_search
+  (semantic web search + clean content), exa_deep_search (multi-angle search that synthesizes a cited
+  answer), exa_answer (direct sourced answer), exa_get_contents (clean content for known URLs),
+  exa_find_similar (neural "more like this"), exa_code_context (code examples and library docs),
+  exa_company_research (company info and news), exa_people_search (people and profiles), and
+  exa_research (deep async multi-source report).
 ---
 
 # Exa Web Research
@@ -23,9 +25,14 @@ needs current, external, or cited information.
 - One semantic search with clean page content in a single call → `exa_search`. Describe the ideal
   page, not keywords. Use `category` (people, company, news, research paper, github, pdf, personal
   site, financial report) and domain/date filters to focus.
+- A complex question needing several angles pulled together with a synthesized answer →
+  `exa_deep_search`.
 - A specific factual question where you want the answer, not links → `exa_answer`.
 - You already have URLs and want their clean content/highlights/summary → `exa_get_contents`.
 - "More like this page" → `exa_find_similar` with a URL.
+- Code examples, API usage, or library docs → `exa_code_context`.
+- Business info / news for a named company → `exa_company_research`.
+- Find a person or their professional profile → `exa_people_search`.
 - A thorough, multi-source written report on a hard question → `exa_research` (heavier and slower
   than search; choose `model` for depth).
 

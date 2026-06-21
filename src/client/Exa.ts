@@ -10,6 +10,8 @@ import {
   type ContentOptions,
   ContentsResponse,
   type ContentsParams,
+  DeepSearchResponse,
+  type DeepSearchParams,
   type FindSimilarParams,
   ResearchTask,
   type ResearchParams,
@@ -28,24 +30,39 @@ const RESEARCH_TERMINAL = new Set(["completed", "canceled", "failed"])
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-const httpStatus = (error: unknown): number | undefined => {
+const errorResponse = (error: unknown): HttpClientResponse.HttpClientResponse | undefined => {
   if (typeof error !== "object" || error === null) return undefined
+  const direct = (error as { response?: unknown }).response
+  if (typeof direct === "object" && direct !== null && "status" in direct) {
+    return direct as HttpClientResponse.HttpClientResponse
+  }
   const reason = (error as { reason?: unknown }).reason
-  if (typeof reason !== "object" || reason === null) return undefined
-  const response = (reason as { response?: unknown }).response
-  if (typeof response !== "object" || response === null) return undefined
-  const status = (response as { status?: unknown }).status
-  return typeof status === "number" ? status : undefined
+  if (typeof reason === "object" && reason !== null) {
+    const nested = (reason as { response?: unknown }).response
+    if (typeof nested === "object" && nested !== null && "status" in nested) {
+      return nested as HttpClientResponse.HttpClientResponse
+    }
+  }
+  return undefined
 }
 
-const toExaError = (error: unknown): ExaError => {
-  const status = httpStatus(error)
+const toExaError = (error: unknown, status: number | undefined, body: string | undefined): ExaError => {
+  const detail = body && body.trim() ? ` — ${body.trim().slice(0, 600)}` : ""
   return new ExaError({
-    message: `exa request failed: ${messageOf(error)}`,
+    message: `exa request failed: ${messageOf(error)}${detail}`,
     status,
     retryable: status !== undefined && (status >= 500 || status === 429),
     cause: error
   })
+}
+
+const failExa = (error: unknown): Effect.Effect<never, ExaError> => {
+  const response = errorResponse(error)
+  if (response === undefined) return Effect.fail(toExaError(error, undefined, undefined))
+  return response.text.pipe(
+    Effect.catch(() => Effect.succeed("")),
+    Effect.flatMap((body) => Effect.fail(toExaError(error, response.status, body)))
+  )
 }
 
 const buildContents = (content: ContentOptions | undefined, defaultChars: number): Record<string, unknown> => {
@@ -76,6 +93,7 @@ const omitEmpty = (
 
 export class Exa extends Context.Service<Exa, {
   search(params: SearchParams): Effect.Effect<SearchResponse, ExaError>
+  deepSearch(params: DeepSearchParams): Effect.Effect<DeepSearchResponse, ExaError>
   getContents(params: ContentsParams): Effect.Effect<ContentsResponse, ExaError>
   findSimilar(params: FindSimilarParams): Effect.Effect<SearchResponse, ExaError>
   answer(params: AnswerParams): Effect.Effect<AnswerResponse, ExaError>
@@ -112,7 +130,7 @@ export class Exa extends Context.Service<Exa, {
           HttpClientRequest.bodyJsonUnsafe(body),
           client.execute,
           Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-          Effect.mapError(toExaError)
+          Effect.catch(failExa)
         )
 
       const getJson = <S extends Schema.Top>(
@@ -122,7 +140,7 @@ export class Exa extends Context.Service<Exa, {
         HttpClientRequest.get(endpoint).pipe(
           client.execute,
           Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-          Effect.mapError(toExaError)
+          Effect.catch(failExa)
         )
 
       const search = (params: SearchParams): Effect.Effect<SearchResponse, ExaError> =>
@@ -142,6 +160,21 @@ export class Exa extends Context.Service<Exa, {
             contents: buildContents(params.content, settings.search.textMaxCharacters)
           }),
           SearchResponse
+        )
+
+      const deepSearch = (params: DeepSearchParams): Effect.Effect<DeepSearchResponse, ExaError> =>
+        postJson(
+          "/search",
+          omitEmpty({
+            query: params.query,
+            type: params.type ?? "deep",
+            numResults: params.numResults ?? settings.search.numResults,
+            additionalQueries: params.additionalQueries,
+            systemPrompt: params.systemPrompt,
+            outputSchema: params.outputSchema,
+            contents: { highlights: { maxCharacters: params.highlightMaxCharacters ?? 4_000 } }
+          }),
+          DeepSearchResponse
         )
 
       const getContents = (params: ContentsParams): Effect.Effect<ContentsResponse, ExaError> =>
@@ -263,7 +296,7 @@ export class Exa extends Context.Service<Exa, {
           })
         )
 
-      return Exa.of({ search, getContents, findSimilar, answer, agent, research })
+      return Exa.of({ search, deepSearch, getContents, findSimilar, answer, agent, research })
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 }
