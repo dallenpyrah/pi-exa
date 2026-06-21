@@ -32,10 +32,10 @@ the one deep `Exa` service.
 ## Install (as a Pi extension)
 
 ```bash
-pi install /Users/you/projects/rika-labs/pi-exa
+pi install git:https://github.com/dallenpyrah/pi-exa.git
 ```
 
-The extension auto-starts on `session_start` and registers all six tools. Provide one credential via
+The extension auto-starts on `session_start` and registers all ten tools. Provide one credential via
 the environment or `~/.pi/agent/pi-exa.env`:
 
 - `EXA_API_KEY` (required)

@@ -1,5 +1,5 @@
 {
-  "name": "@rikalabs/pi-exa",
+  "name": "pi-exa",
   "version": "0.1.0",
   "description": "Effect-native Exa web-research tools for the Pi coding agent: the Exa Agent plus search, contents, find-similar, answer, and deep research behind one HTTP client.",
   "license": "Apache-2.0",
